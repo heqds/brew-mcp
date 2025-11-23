@@ -1,11 +1,8 @@
-#!/usr/bin/env python3
 import subprocess
 from mcp.server.fastmcp import FastMCP
 
-# High-level MCP server with tool decorator support
 mcp = FastMCP("brew-server")
 
-# Helper to run brew safely
 def run_brew(args: list[str]) -> str:
     try:
         result = subprocess.run(
@@ -13,7 +10,7 @@ def run_brew(args: list[str]) -> str:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            timeout=25,  # avoid LM Studio timing out on very long operations
+            timeout=25,
         )
         stdout = result.stdout.strip()
         stderr = result.stderr.strip()
@@ -32,7 +29,6 @@ def run_brew(args: list[str]) -> str:
     except Exception as e:
         return f"Exception while running brew {' '.join(args)}: {e}"
 
-# Helper to check if a formula exists (using `brew info`)
 def check_formula_exists(formula: str) -> str | None:
     """
     Return None if the formula appears to exist, otherwise a human-readable error message.
@@ -45,7 +41,6 @@ def check_formula_exists(formula: str) -> str | None:
             text=True,
             timeout=10,
         )
-        # Brew returns non-zero and a "No available formula" style message for missing formulas.
         combined = (result.stderr or "") + "\n" + (result.stdout or "")
         combined = combined.strip()
 
@@ -58,7 +53,6 @@ def check_formula_exists(formula: str) -> str | None:
                 f"Raw brew message:\n{combined or '(no message)'}"
             )
 
-        # For other errors (network, tap issues, etc.), let the main tool try and report via run_brew.
         return None
     except subprocess.TimeoutExpired:
         return (
@@ -69,7 +63,6 @@ def check_formula_exists(formula: str) -> str | None:
         return f"Error while checking formula '{formula}': {e}"
 
 
-# Helper to check if a formula is installed (using `brew list`)
 def check_formula_installed(formula: str) -> str | None:
     """
     Return None if the formula appears to be installed, otherwise a human-readable error message.
@@ -99,10 +92,6 @@ def check_formula_installed(formula: str) -> str | None:
     except Exception as e:
         return f"Error while checking installation status for '{formula}': {e}"
 
-# --------------------------
-# TOOLS
-# --------------------------
-
 @mcp.tool(name="brew_update", description="Update Homebrew itself (no formulas).")
 def brew_update() -> str:
     """Run `brew update`."""
@@ -126,7 +115,6 @@ def brew_upgrade(formula: str | None = None) -> str:
     """
     args = ["upgrade"]
     if formula:
-        # Validate that the formula exists before attempting upgrade
         exists_error = check_formula_exists(formula)
         if exists_error:
             return exists_error
@@ -146,8 +134,6 @@ def brew_install(formula: str) -> str:
         return exists_error
     return run_brew(["install", formula])
 
-
-# New uninstall tool
 @mcp.tool(name="brew_uninstall", description="Uninstall a Homebrew formula.")
 def brew_uninstall(formula: str) -> str:
     """
@@ -160,9 +146,6 @@ def brew_uninstall(formula: str) -> str:
     if installed_error:
         return installed_error
     return run_brew(["uninstall", formula])
-# --------------------------
-# TOOLS
-# --------------------------
 
 
 
@@ -190,13 +173,5 @@ def brew_list() -> str:
     """List installed Homebrew formulas."""
     return run_brew(["list"])
 
-
-# --------------------------
-# MAIN ENTRY
-# --------------------------
-
 if __name__ == "__main__":
-    # Run over stdio so LM Studio can talk to it
     mcp.run(transport="stdio")
-    # (stdio is usually the default for FastMCP when run as a script,
-    # but being explicit doesn't hurt.)
